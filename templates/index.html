@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Výpisy firiem</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #0f1117;
+      --surface:  #181c26;
+      --border:   #2a2f3d;
+      --accent:   #4f8ef7;
+      --accent2:  #7dd3a8;
+      --danger:   #f76f6f;
+      --text:     #e2e8f0;
+      --muted:    #64748b;
+      --mono:     'IBM Plex Mono', monospace;
+      --sans:     'IBM Plex Sans', sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 48px 16px 80px;
+    }
+
+    /* ── Header ── */
+    header {
+      width: 100%;
+      max-width: 760px;
+      margin-bottom: 40px;
+      border-left: 3px solid var(--accent);
+      padding-left: 16px;
+    }
+    header .tag {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--accent);
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+    header h1 {
+      font-size: 26px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+    header p {
+      margin-top: 6px;
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    /* ── Card ── */
+    .card {
+      width: 100%;
+      max-width: 760px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 28px;
+      margin-bottom: 20px;
+    }
+    .card-title {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      margin-bottom: 18px;
+    }
+
+    /* ── Sources ── */
+    .sources {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .source-toggle {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+      user-select: none;
+      font-size: 14px;
+    }
+    .source-toggle input { display: none; }
+    .source-toggle .dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: var(--border);
+      transition: background 0.15s;
+    }
+    .source-toggle.active {
+      border-color: var(--accent);
+      background: rgba(79,142,247,0.07);
+    }
+    .source-toggle.active .dot { background: var(--accent); }
+
+    /* ── Firma rows ── */
+    #firma-list { display: flex; flex-direction: column; gap: 10px; }
+
+    .firma-row {
+      display: grid;
+      grid-template-columns: 1fr 140px 36px;
+      gap: 8px;
+      align-items: center;
+      animation: fadeIn 0.2s ease;
+    }
+    @keyframes fadeIn { from { opacity:0; transform:translateY(-4px); } to { opacity:1; transform:none; } }
+
+    .firma-row input {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 9px 12px;
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 14px;
+      transition: border-color 0.15s;
+      outline: none;
+    }
+    .firma-row input:focus { border-color: var(--accent); }
+    .firma-row input::placeholder { color: var(--muted); }
+
+    .btn-remove {
+      width: 36px; height: 36px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 18px;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: border-color 0.15s, color 0.15s;
+    }
+    .btn-remove:hover { border-color: var(--danger); color: var(--danger); }
+
+    /* ── Add button ── */
+    .btn-add {
+      margin-top: 12px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: transparent;
+      border: 1px dashed var(--border);
+      border-radius: 6px;
+      color: var(--muted);
+      font-size: 13px;
+      padding: 8px 14px;
+      cursor: pointer;
+      width: 100%;
+      transition: border-color 0.15s, color 0.15s;
+    }
+    .btn-add:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* ── Submit ── */
+    .btn-submit {
+      width: 100%;
+      max-width: 760px;
+      padding: 14px;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-family: var(--sans);
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.1s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+    .btn-submit:hover:not(:disabled) { opacity: 0.88; }
+    .btn-submit:active:not(:disabled) { transform: scale(0.99); }
+    .btn-submit:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* ── Spinner ── */
+    .spinner {
+      width: 18px; height: 18px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      display: none;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Status log ── */
+    #status-box {
+      width: 100%;
+      max-width: 760px;
+      margin-top: 20px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 20px;
+      display: none;
+    }
+    #status-box.visible { display: block; animation: fadeIn 0.3s ease; }
+    .status-line {
+      font-family: var(--mono);
+      font-size: 13px;
+      padding: 4px 0;
+      color: var(--muted);
+    }
+    .status-line.ok    { color: var(--accent2); }
+    .status-line.error { color: var(--danger); }
+    .status-line.info  { color: var(--accent); }
+
+    /* ── Column labels ── */
+    .col-labels {
+      display: grid;
+      grid-template-columns: 1fr 140px 36px;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .col-labels span {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      letter-spacing: 0.08em;
+      padding-left: 12px;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="tag">Ministerstvo / Interný nástroj</div>
+    <h1>Výpisy firiem</h1>
+    <p>Automatické stiahnutie výpisov z ORSR a Finstat ako ZIP archív</p>
+  </header>
+
+  <!-- Zdroje -->
+  <div class="card">
+    <div class="card-title">01 — Zdroje výpisov</div>
+    <div class="sources">
+      <label class="source-toggle active" id="toggle-orsr">
+        <input type="checkbox" value="orsr" checked />
+        <span class="dot"></span>
+        ORSR.sk
+      </label>
+      <label class="source-toggle active" id="toggle-finstat">
+        <input type="checkbox" value="finstat" checked />
+        <span class="dot"></span>
+        Finstat.sk
+      </label>
+    </div>
+  </div>
+
+  <!-- Firmy -->
+  <div class="card">
+    <div class="card-title">02 — Zoznam firiem</div>
+    <div class="col-labels">
+      <span>Názov firmy</span>
+      <span>IČO</span>
+      <span></span>
+    </div>
+    <div id="firma-list"></div>
+    <button class="btn-add" onclick="addRow()">
+      <span style="font-size:18px;line-height:1">+</span> Pridať firmu
+    </button>
+  </div>
+
+  <!-- Tlačidlo -->
+  <button class="btn-submit" id="btn-download" onclick="startDownload()">
+    <span class="spinner" id="spinner"></span>
+    <span id="btn-text">Stiahnuť výpisy (ZIP)</span>
+  </button>
+
+  <!-- Status -->
+  <div id="status-box">
+    <div class="card-title" style="margin-bottom:12px">Log</div>
+    <div id="status-log"></div>
+  </div>
+
+<script>
+  let rowCount = 0;
+
+  function addRow(nazov = "", ico = "") {
+    rowCount++;
+    const id = rowCount;
+    const list = document.getElementById("firma-list");
+    const row = document.createElement("div");
+    row.className = "firma-row";
+    row.id = `row-${id}`;
+    row.innerHTML = `
+      <input type="text" placeholder="napr. Slovak Telekom" value="${nazov}" data-field="nazov" />
+      <input type="text" placeholder="napr. 35763469" value="${ico}" data-field="ico" maxlength="12" />
+      <button class="btn-remove" onclick="removeRow(${id})" title="Odstrániť">×</button>
+    `;
+    list.appendChild(row);
+  }
+
+  function removeRow(id) {
+    const row = document.getElementById(`row-${id}`);
+    if (row) row.remove();
+  }
+
+  // Source toggles
+  document.querySelectorAll(".source-toggle").forEach(label => {
+    label.addEventListener("click", () => {
+      const cb = label.querySelector("input");
+      cb.checked = !cb.checked;
+      label.classList.toggle("active", cb.checked);
+    });
+  });
+
+  function getCompanies() {
+    const rows = document.querySelectorAll(".firma-row");
+    const companies = [];
+    rows.forEach(row => {
+      const nazov = row.querySelector('[data-field="nazov"]').value.trim();
+      const ico   = row.querySelector('[data-field="ico"]').value.trim();
+      if (nazov || ico) companies.push({ nazov, ico });
+    });
+    return companies;
+  }
+
+  function getSources() {
+    return [...document.querySelectorAll(".source-toggle input:checked")].map(cb => cb.value);
+  }
+
+  function log(msg, type = "") {
+    const box = document.getElementById("status-box");
+    const logEl = document.getElementById("status-log");
+    box.classList.add("visible");
+    const line = document.createElement("div");
+    line.className = `status-line ${type}`;
+    line.textContent = msg;
+    logEl.appendChild(line);
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+
+  async function startDownload() {
+    const companies = getCompanies();
+    const sources   = getSources();
+
+    if (!companies.length) { log("⚠ Zadaj aspoň jednu firmu.", "error"); return; }
+    if (!sources.length)   { log("⚠ Vyber aspoň jeden zdroj.", "error"); return; }
+
+    const btn     = document.getElementById("btn-download");
+    const spinner = document.getElementById("spinner");
+    const btnText = document.getElementById("btn-text");
+    const logEl   = document.getElementById("status-log");
+
+    btn.disabled    = true;
+    spinner.style.display = "block";
+    btnText.textContent   = "Spracúvam…";
+    logEl.innerHTML = "";
+
+    log(`→ Spúšťam pre ${companies.length} firiem (${sources.join(", ")})…`, "info");
+
+    try {
+      const res = await fetch("/api/download", {
+        method:  "POST",
+        headers: { "Content-Type": "application/json" },
+        body:    JSON.stringify({ companies, sources }),
+      });
+
+      if (!res.ok) {
+        const err = await res.json();
+        log(`✗ Chyba: ${err.error}`, "error");
+        return;
+      }
+
+      const blob = await res.blob();
+      const url  = URL.createObjectURL(blob);
+      const a    = document.createElement("a");
+      a.href     = url;
+      a.download = "vypisy.zip";
+      a.click();
+      URL.revokeObjectURL(url);
+
+      log(`✓ ZIP stiahnutý (${(blob.size / 1024).toFixed(0)} KB)`, "ok");
+    } catch (e) {
+      log(`✗ Sieťová chyba: ${e.message}`, "error");
+    } finally {
+      btn.disabled = false;
+      spinner.style.display = "none";
+      btnText.textContent   = "Stiahnuť výpisy (ZIP)";
+    }
+  }
+
+  // Predvyplň 2 prázdne riadky
+  addRow();
+  addRow();
+</script>
+</body>
+</html>
