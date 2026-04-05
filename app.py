@@ -26,18 +26,37 @@ async def save_pdf_bytes(page) -> bytes:
 
 
 async def fetch_orsr(page, nazov: str, ico: str) -> tuple[str, bytes | None, str]:
+    """
+    Tok: vyhľadaj podľa IČO (alebo názvu) → klikni na názov firmy
+         v tabuľke výsledkov → klikni na 'Aktuálny výpis' → ulož PDF.
+    """
     label = sanitize(nazov or ico)
     filename = f"{label}_orsr.pdf"
     try:
+        # 1. Vyhľadávacia stránka
         if ico:
             url = f"https://www.orsr.sk/hladaj_ico.asp?ICO={ico}&SID=0"
         else:
-            url = f"https://www.orsr.sk/hladaj_subjekt.asp?OBMENO={nazov}&SID=0"
+            encoded = nazov.replace(" ", "+")
+            url = f"https://www.orsr.sk/hladaj_subjekt.asp?OBMENO={encoded}&SID=0"
 
         await page.goto(url, timeout=TIMEOUT_MS, wait_until="domcontentloaded")
         await page.wait_for_load_state("networkidle", timeout=TIMEOUT_MS)
 
-        vypis_link = page.locator("a:has-text('výpis'), a:has-text('Výpis')").first
+        # 2. Klikni na prvý odkaz s názvom firmy v tabuľke výsledkov
+        #    ORSR zobrazí tabuľku kde každý riadok má odkaz na detail firmy
+        #    Selektor: tabuľka s triedou "tbl" alebo prvý odkaz v TD
+        firma_link = page.locator("table a").first
+        if await firma_link.count() > 0:
+            await firma_link.click()
+            await page.wait_for_load_state("networkidle", timeout=TIMEOUT_MS)
+        
+        # 3. Na stránke detailu firmy klikni na "Aktuálny výpis"
+        #    Odkaz obsahuje text "Aktuálny výpis" alebo "výpis"
+        vypis_link = page.locator("a:has-text('Aktuálny výpis')").first
+        if await vypis_link.count() == 0:
+            vypis_link = page.locator("a:has-text('výpis')").first
+        
         if await vypis_link.count() > 0:
             await vypis_link.click()
             await page.wait_for_load_state("networkidle", timeout=TIMEOUT_MS)
@@ -51,21 +70,39 @@ async def fetch_orsr(page, nazov: str, ico: str) -> tuple[str, bytes | None, str
 
 
 async def fetch_finstat(page, nazov: str, ico: str) -> tuple[str, bytes | None, str]:
+    """
+    Finstat nevie spoľahlivo vyhľadávať cez IČO priamo v URL.
+    Vždy použijeme vyhľadávanie cez názov firmy.
+    Tok: vyhľadaj → klikni na prvý výsledok → ulož PDF.
+    """
     label = sanitize(nazov or ico)
     filename = f"{label}_finstat.pdf"
+    
+    # Finstat potrebuje názov — ak ho nemáme, použijeme IČO ako fallback hľadania
+    search_term = nazov if nazov else ico
+    
     try:
-        if ico:
-            url = f"https://finstat.sk/{ico}"
-        else:
-            url = f"https://finstat.sk/databaza-firiem-organizacii?search={nazov}"
-
+        # 1. Vyhľadávacia stránka cez názov
+        encoded = search_term.replace(" ", "+")
+        url = f"https://finstat.sk/databaza-firiem-organizacii?search={encoded}&sort=spending&sortType=desc"
+        
         await page.goto(url, timeout=TIMEOUT_MS, wait_until="domcontentloaded")
         await page.wait_for_load_state("networkidle", timeout=TIMEOUT_MS)
 
-        first_result = page.locator("table.result a").first
+        # 2. Klikni na prvý výsledok — Finstat zobrazuje výsledky ako tabuľku
+        #    Riadky majú odkaz v prvom stĺpci (názov firmy)
+        first_result = page.locator("table.result tbody tr td a").first
+        if await first_result.count() == 0:
+            # záložný selektor
+            first_result = page.locator(".search-result a").first
+        if await first_result.count() == 0:
+            first_result = page.locator("table a").first
+
         if await first_result.count() > 0:
             await first_result.click()
             await page.wait_for_load_state("networkidle", timeout=TIMEOUT_MS)
+        else:
+            return filename, None, "nenašiel som výsledky vyhľadávania"
 
         pdf_bytes = await save_pdf_bytes(page)
         return filename, pdf_bytes, "ok"
